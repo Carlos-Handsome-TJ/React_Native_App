@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "ReactApp",
+    "slug": "react-app",
+    "scheme": "reactapp",
+    "plugins": ["expo-router"],
+    "web": { "output": "single" }
+  }
+}
