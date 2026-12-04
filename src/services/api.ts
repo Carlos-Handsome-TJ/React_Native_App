@@ -9,7 +9,16 @@ type ApiEnvelope = {
 type ApiOptions = {
   method?: "GET" | "POST";
   body?: unknown;
+  token?: string | null;
 };
+
+type ApiSession = { token: string; expiresAt: number; onUnauthorized: () => void };
+
+let apiSession: ApiSession | null = null;
+
+export function setApiSession(session: ApiSession | null) {
+  apiSession = session;
+}
 
 /** 将网络错误、HTTP 状态和后端业务错误码传给页面。 */
 export class ApiError extends Error {
@@ -38,13 +47,21 @@ function isEnvelope(value: unknown): value is ApiEnvelope {
 /** 统一拼接 API 地址、限制等待时间，并校验后端统一响应结构。 */
 export async function requestApi(
   path: `/${string}`,
-  { method = "GET", body }: ApiOptions = {},
+  { method = "GET", body, token = apiSession?.token }: ApiOptions = {},
 ): Promise<unknown> {
+  const requestSession = token === apiSession?.token ? apiSession : null;
+  if (requestSession && requestSession.expiresAt <= Date.now()) {
+    requestSession.onUnauthorized();
+    throw new ApiError("SESSION_EXPIRED", "登录已失效，请重新登录", 401);
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
 
   try {
     const headers = new Headers({ Accept: "application/json" });
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
     if (body !== undefined) {
       headers.set("Content-Type", "application/json");
     }
@@ -56,6 +73,10 @@ export async function requestApi(
       signal: controller.signal,
     });
 
+    if (response.status === 401 && requestSession && requestSession === apiSession) {
+      requestSession.onUnauthorized();
+    }
+
     const text = await response.text();
     let payload: unknown;
     try {
@@ -64,7 +85,7 @@ export async function requestApi(
       // 反向代理可能返回文本或 HTML，由下方按响应状态处理。
     }
 
-    if (isEnvelope(payload) && (!response.ok || payload.code !== "OK")) {
+    if (isEnvelope(payload) && (!response.ok || (payload.code !== "0" && payload.code !== "OK"))) {
       throw new ApiError(payload.code, payload.message, response.status);
     }
     if (!response.ok) {

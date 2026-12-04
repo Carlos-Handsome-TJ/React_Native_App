@@ -1,4 +1,5 @@
-import { LoginScreen } from "../features/auth/LoginScreen";
+import { AuthScreen } from "../features/auth/AuthScreen";
 
-// 登录路由只绑定页面，第三方授权接入统一放在 auth 模块。
-export default LoginScreen;
+export default function Login() {
+  return <AuthScreen mode="login" />;
+}

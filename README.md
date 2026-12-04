@@ -1,6 +1,6 @@
 # ReactApp
 
-Expo SDK 58、React Native 0.88、Expo Router 和 TypeScript 项目。首页可以检查 Spring Boot API 的连通性，授权登录页预留了微信和支付宝入口。
+Expo SDK 58、React Native 0.88、Expo Router 和 TypeScript 项目。首页可以检查 Spring Boot API 的连通性，并提供邮箱登录和注册入口。
 
 ## 启动
 
@@ -16,6 +16,12 @@ npm.cmd run web
 
 浏览器默认访问 http://localhost:8081。启动后端，再点击首页的「检查后端连接」。若 Metro 因端口占用换了端口，请把浏览器的实际来源添加到后端的 `APP_CORS_ALLOWED_ORIGINS`，然后重启后端。
 
+联调 `/login` 和 `/register` 时，后端使用 `dev` 环境并连接 PostgreSQL 和 Redis。注册验证码通过后端配置的 SMTP 发送。注册成功后会返回登录页并带入邮箱。
+
+登录成功后，Web 保存 JWT 和过期时间。刷新页面时，应用调用 `/api/v1/auth/session` 校验令牌并恢复账号状态。认证请求通过 `Authorization: Bearer <token>` 携带凭证。令牌过期或被服务端拒绝时，应用清除凭证并提示重新登录。后端暂时不可用时，可在首页重试验证。原生应用运行期间在内存中保留会话。
+
+邮箱登录会先向后端获取一次性挑战和 RSA 公钥，在客户端加密密码后再提交登录请求。联调前请启动包含该接口的后端版本。生产环境请使用 HTTPS API 地址，以保护公钥和登录会话。
+
 - Android 模拟器使用 `npm.cmd run android`，需要 Android Studio、Android SDK 与已启动的模拟器。示例 `.env` 中的地址要改为 `http://10.0.2.2:8080`。
 - 真机使用同一局域网与 SDK 58 兼容的 Expo Go，执行 `npm.cmd start` 后扫码。把 `.env` 中的 API 地址换成电脑的局域网 IP，后端用 `SERVER_ADDRESS=0.0.0.0` 监听，并允许可信网络访问相关端口。Windows 可以用 iPhone 真机联调，本地 iOS 模拟器需要 macOS。
 - 修改 API 地址后重启 Expo。所有 `EXPO_PUBLIC_` 变量都可被客户端读取，平台密钥应由服务端保管。
@@ -26,7 +32,7 @@ npm.cmd run web
 | ---------------------- | ------------------------------------------------------ |
 | `src/app/`             | Expo Router 路由和导航布局                             |
 | `src/features/system/` | 首页、健康检查组件、管理请求状态的 Hook 和健康接口调用 |
-| `src/features/auth/`   | 授权登录页、各登录方式的状态数据和共用展示组件         |
+| `src/features/auth/`   | 邮箱登录注册页面、认证接口和会话状态                   |
 | `src/services/api.ts`  | 统一 HTTP 请求、超时与 API 错误                        |
 | `src/config/env.ts`    | 读取公开环境变量及本机开发默认地址                     |
 | `.env.example`         | 公开 API 地址示例                                      |
